@@ -23,19 +23,36 @@
 
     <!-- Customized Bootstrap Stylesheet -->
     <link href="css/style.css" rel="stylesheet">
+    <style>
+/* Taille uniforme des cases */
+.book-card {
+    position: relative;
+    width: 100%;
+    height:450px;
+    aspect-ratio: 3/ 3; /* largeur:hauteur typique d’un livre */
+    overflow: hidden;
+    border-radius: 6px;
+    box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+}
+
+
+/* Image qui couvre toute la case */
+.book-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* couvre sans bandes blanches */
+    display: block;
+}
+
+
+</style>
 </head>
 
 <body>
     <!-- Topbar Start -->
     <div class="container-fluid bg-dark">
         <div class="row py-2 px-lg-5">
-            <div class="col-lg-6 text-center text-lg-left mb-2 mb-lg-0">
-                <div class="d-inline-flex align-items-center text-white">
-                    <small><i class="fa fa-phone-alt mr-2"></i>+012 345 6789</small>
-                    <small class="px-3">|</small>
-                    <small><i class="fa fa-envelope mr-2"></i>info@example.com</small>
-                </div>
-            </div>
+            
             <div class="col-lg-6 text-center text-lg-right">
                 <div class="d-inline-flex align-items-center">
                     <a class="text-white px-2" href="">
@@ -71,8 +88,8 @@
             </button>
             <div class="collapse navbar-collapse justify-content-between px-lg-3" id="navbarCollapse">
                 <div class="navbar-nav mx-auto py-0">
-                    <a href="index.html" class="nav-item nav-link">Home</a>
-                    <a href="books.php" class="nav-item nav-link active">books</a>
+                    <a href="index.html" class="nav-item nav-link">Accueil</a>
+                    <a href="books.php" class="nav-item nav-link active">Livres</a>
                     <div class="nav-item dropdown">
                         <a href="#" class="nav-link dropdown-toggle" data-toggle="dropdown">Pages</a>
                         <div class="dropdown-menu m-0">
@@ -91,69 +108,99 @@
     <!-- Navbar End -->
 
 
-    <!-- Header Start -->
-    <div class="jumbotron jumbotron-fluid page-header position-relative overlay-bottom" style="margin-bottom: 90px;">
-        <div class="container text-center py-5">
-            <h1 class="text-white display-1">Courses</h1>
-            <div class="d-inline-flex text-white mb-5">
-                <p class="m-0 text-uppercase"><a class="text-white" href="">Home</a></p>
-                <i class="fa fa-angle-double-right pt-1 px-3"></i>
-                <p class="m-0 text-uppercase">Courses</p>
-            </div>
-            <div class="mx-auto mb-5" style="width: 100%; max-width: 600px;">
-                <div class="input-group">
-                    <div class="input-group-prepend">
-                        <button class="btn btn-outline-light bg-white text-body px-4 dropdown-toggle" type="button" data-toggle="dropdown"
-                            aria-haspopup="true" aria-expanded="false">Courses</button>
-                        <div class="dropdown-menu">
-                            <a class="dropdown-item" href="#">Courses 1</a>
-                            <a class="dropdown-item" href="#">Courses 2</a>
-                            <a class="dropdown-item" href="#">Courses 3</a>
-                        </div>
-                    </div>
-                    <input type="text" class="form-control border-light" style="padding: 30px 25px;" placeholder="Keyword">
-                    <div class="input-group-append">
-                        <button class="btn btn-secondary px-4 px-lg-5">Search</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- Header End -->
-
-
-    <?php
-include 'db.php';
+   <?php
+include __DIR__ . '/../db.php';
 
 $pdo = config::getConnexion();
 
-// Remplace "books" par "sarraed" dans la requête
-$stmt = $pdo->query("SELECT * FROM sarraed ORDER BY date DESC");
-$books = $stmt->fetchAll();
+// Pagination
+$booksPerPage = 10;
+$page = isset($_GET['page']) && is_numeric($_GET['page']) ? (int) $_GET['page'] : 1;
+$offset = ($page - 1) * $booksPerPage;
+
+// Recherche par titre
+$search = isset($_GET['search']) ? trim($_GET['search']) : '';
+
+// Compter le total de livres (avec ou sans recherche)
+if ($search !== '') {
+    $totalStmt = $pdo->prepare("SELECT COUNT(*) FROM sarraed WHERE title LIKE :search");
+    $totalStmt->execute([':search' => "%$search%"]);
+} else {
+    $totalStmt = $pdo->query("SELECT COUNT(*) FROM sarraed");
+}
+$totalBooks = $totalStmt->fetchColumn();
+$totalPages = ceil($totalBooks / $booksPerPage);
+
+// Récupérer les livres pour la page actuelle
+if ($search !== '') {
+    $stmt = $pdo->prepare("SELECT * FROM sarraed WHERE title LIKE :search ORDER BY date DESC LIMIT :limit OFFSET :offset");
+    $stmt->bindValue(':search', "%$search%", PDO::PARAM_STR);
+    $stmt->bindValue(':limit', $booksPerPage, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+} else {
+    $stmt = $pdo->prepare("SELECT * FROM sarraed ORDER BY date DESC LIMIT :limit OFFSET :offset");
+    $stmt->bindValue(':limit', $booksPerPage, PDO::PARAM_INT);
+    $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $stmt->execute();
+}
+$books = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
+<!-- Header Start -->
+<div class="jumbotron jumbotron-fluid page-header position-relative overlay-bottom" style="margin-bottom: 30px;">
+    <div class="container text-center py-5">
+        <h1 class="text-white display-1">Livres</h1>
+        <div class="d-inline-flex text-white mb-5">
+            <p class="m-0 text-uppercase"><a class="text-white" href="">Accueil</a></p>
+            <i class="fa fa-angle-double-right pt-1 px-3"></i>
+            <p class="m-0 text-uppercase">Livres</p>
+        </div>
+        <div class="mx-auto mb-5" style="width: 100%; max-width: 600px;">
+            <form method="GET" action="">
+                <div class="input-group">
+                    <input type="text" name="search" class="form-control border-light" style="padding: 30px 25px;" placeholder="Titre à rechercher" value="<?= htmlspecialchars($search) ?>">
+                    <div class="input-group-append">
+                        <button class="btn btn-secondary px-4 px-lg-5" type="submit">Recherche</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- Header End -->
+
+
 <!-- Livres Start -->
-<div class="container-fluid py-5">
-    <div class="container py-5">
+<div class="container-fluid py-3">
+    <div class="container py-3">
         <div class="row mx-0 justify-content-center">
             <div class="col-lg-8">
                 <div class="section-title text-center position-relative mb-5">
                     <h6 class="d-inline-block position-relative text-secondary text-uppercase pb-2">Nos Livres</h6>
-                    <h1 class="display-4">Découvrez les nouveautés de Sarra Edition</h1>
+                    <h1 class="display-4">Découvrez les nouveautés de</h1>
+                    <h1 class="display-4">Easy Edition</h1>
                 </div>
             </div>
         </div>
-        <div class="row">
+        <div class="row justify-content-center">
             <?php foreach ($books as $book): ?>
-                <div class="col-lg-4 col-md-6 pb-4">
+                <div class="col-lg-4 col-md-6 col-sm-8 pb-4 d-flex justify-content-center">
                     <a class="courses-list-item position-relative d-block overflow-hidden mb-2" href="view_book.php?id=<?= $book['id'] ?>">
-                        <img class="img-fluid" src="uploads/<?= htmlspecialchars($book['image']) ?>" alt="<?= htmlspecialchars($book['title']) ?>">
+                        <!-- Image avec case fixe -->
+                        <div class="book-card">
+                            <img class="book-img" src="../assets/<?= htmlspecialchars($book['image']) ?>" alt="<?= htmlspecialchars($book['title']) ?>">
+                        </div>
+                        <!-- Infos -->
                         <div class="courses-text">
-                            <h4 class="text-center text-white px-3"><?= htmlspecialchars($book['title']) ?></h4>
                             <div class="border-top w-100 mt-3">
                                 <div class="d-flex justify-content-between p-4">
-                                    <span class="text-white"><i class="fa fa-calendar mr-2"></i><?= date('d/m/Y', strtotime($book['date'])) ?></span>
-                                    <span class="text-white"><i class="fa fa-tag mr-2"></i><?= number_format($book['price'], 0) ?> €</span>
+                                    <span class="text-white">
+                                        <i class="fa fa-book mr-2"></i><?= htmlspecialchars($book['title']) ?>
+                                    </span>
+                                    <span class="text-white">
+                                        <i class="fa fa-tag mr-2"></i><?= number_format($book['price'], 0) ?> DT
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -161,9 +208,32 @@ $books = $stmt->fetchAll();
                 </div>
             <?php endforeach; ?>
         </div>
+
+
+        <!-- Pagination -->
+        <div class="d-flex justify-content-center mt-4">
+            <nav>
+                <ul class="pagination">
+                    <?php if($page > 1): ?>
+                        <li class="page-item"><a class="page-link" href="?page=<?= $page-1 ?>">&laquo; Précédent</a></li>
+                    <?php endif; ?>
+                    <?php for($i = 1; $i <= $totalPages; $i++): ?>
+                        <li class="page-item <?= $i == $page ? 'active' : '' ?>">
+                            <a class="page-link" href="?page=<?= $i ?>"><?= $i ?></a>
+                        </li>
+                    <?php endfor; ?>
+                    <?php if($page < $totalPages): ?>
+                        <li class="page-item"><a class="page-link" href="?page=<?= $page+1 ?>">Suivant &raquo;</a></li>
+                    <?php endif; ?>
+                </ul>
+            </nav>
+        </div>
+
     </div>
 </div>
 <!-- Livres End -->
+
+
 
 
 
@@ -174,7 +244,7 @@ $books = $stmt->fetchAll();
             <div class="row">
                 <div class="col-md-6 mb-5">
                     <a href="index.html" class="navbar-brand">
-                        <h1 class="mt-n2 text-uppercase text-white"><i class="fa fa-book-reader mr-3"></i>Edukate</h1>
+                        <h1 class="mt-n2 text-uppercase text-white"><i class="fa fa-book-reader mr-3"></i>Easy Edition</h1>
                     </a>
                     <p class="m-0">Accusam nonumy clita sed rebum kasd eirmod elitr. Ipsum ea lorem at et diam est, tempor rebum ipsum sit ea tempor stet et consetetur dolores. Justo stet diam ipsum lorem vero clita diam</p>
                 </div>
@@ -192,7 +262,7 @@ $books = $stmt->fetchAll();
             </div>
             <div class="row">
                 <div class="col-md-4 mb-5">
-                    <h3 class="text-white mb-4">Get In Touch</h3>
+                    <h3 class="text-white mb-4">Contact</h3>
                     <p><i class="fa fa-map-marker-alt mr-2"></i>123 Street, New York, USA</p>
                     <p><i class="fa fa-phone-alt mr-2"></i>+012 345 67890</p>
                     <p><i class="fa fa-envelope mr-2"></i>info@example.com</p>
@@ -203,16 +273,7 @@ $books = $stmt->fetchAll();
                         <a class="text-white" href="#"><i class="fab fa-2x fa-instagram"></i></a>
                     </div>
                 </div>
-                <div class="col-md-4 mb-5">
-                    <h3 class="text-white mb-4">Our Courses</h3>
-                    <div class="d-flex flex-column justify-content-start">
-                        <a class="text-white-50 mb-2" href="#"><i class="fa fa-angle-right mr-2"></i>Web Design</a>
-                        <a class="text-white-50 mb-2" href="#"><i class="fa fa-angle-right mr-2"></i>Apps Design</a>
-                        <a class="text-white-50 mb-2" href="#"><i class="fa fa-angle-right mr-2"></i>Marketing</a>
-                        <a class="text-white-50 mb-2" href="#"><i class="fa fa-angle-right mr-2"></i>Research</a>
-                        <a class="text-white-50" href="#"><i class="fa fa-angle-right mr-2"></i>SEO</a>
-                    </div>
-                </div>
+                
                 <div class="col-md-4 mb-5">
                     <h3 class="text-white mb-4">Quick Links</h3>
                     <div class="d-flex flex-column justify-content-start">
@@ -230,11 +291,11 @@ $books = $stmt->fetchAll();
         <div class="container">
             <div class="row">
                 <div class="col-md-6 text-center text-md-left mb-3 mb-md-0">
-                    <p class="m-0">Copyright &copy; <a class="text-white" href="#">Your Site Name</a>. All Rights Reserved.
+                    <p class="m-0">Copyright &copy; <a class="text-white" href="#">Easy communication & edition</a>. All Rights Reserved.
                     </p>
                 </div>
                 <div class="col-md-6 text-center text-md-right">
-                    <p class="m-0">Designed by <a class="text-white" href="https://htmlcodex.com">HTML Codex</a> Distributed by <a href="https://themewagon.com" target="_blank">ThemeWagon</a></a>
+                    <p class="m-0">Designed by <a class="text-white" href="https://htmlcodex.com">islem darghouth</a> Distributed by <a href="https://themewagon.com" target="_blank">ThemeWagon</a></a>
                     </p>
                 </div>
             </div>
